@@ -1,0 +1,20 @@
+# Diagnóstico temporário do pdftotext no Windows (branch claude/diag-pdf-windows, não fazer merge).
+name: diag-pdf-windows
+on:
+  push:
+    branches: ['claude/diag-pdf-windows']
+permissions:
+  contents: read
+jobs:
+  diag:
+    strategy:
+      fail-fast: false
+      matrix:
+        rodada: [1, 2, 3]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node ferramentas/diag-pdf.js
