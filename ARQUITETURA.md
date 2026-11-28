@@ -205,7 +205,7 @@ O advogado cola **uma frase** no Claude Code (CLI ou aba Code do Claude Desktop,
 - **Compatibilidade com PS 5.1.**
   - Os blocos não usam `&&`.
   - TLS 1.2 é forçado, com `-UseBasicParsing` e `$ProgressPreference` silencioso (evita a lentidão do IWR).
-  - `Expand-Archive` exige nomes ASCII no zip; o empacotador recusa nomes fora disso.
+  - A extração usa `[IO.Compression.ZipFile]::ExtractToDirectory` (2 argumentos, existe no .NET Framework e no .NET), não `Expand-Archive`: num Windows PowerShell 5.1 aberto a partir do PowerShell 7, o `Expand-Archive` pode vir do módulo do 7 e falhar com "Cannot find an overload for ExtractToDirectory". Nomes no zip continuam só ASCII; o empacotador recusa nomes fora disso.
   - `Unblock-File` fica tolerante a erro.
   - `Join-Path` é aninhado, sem barras invertidas literais.
   - Os `.ps1` são ASCII.
