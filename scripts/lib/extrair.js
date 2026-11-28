@@ -24,12 +24,23 @@ function tem(cmd) {
   try { execFileSync(process.platform === 'win32' ? 'where' : 'which', [cmd], { stdio: 'ignore' }); return true; } catch (e) { return false; }
 }
 
+/** O pdftotext do Git para Windows quebra de vez em quando (0xC0000005 / 0xC0000374, sem mensagem), sobretudo
+ *  sem o cache de fontes do usuario. Uma nova chamada costuma ler o mesmo arquivo: tenta ate 3 vezes so nesse caso. */
+function pdftotext(args, o) {
+  for (let i = 0; ; i++) {
+    try { return execFileSync('pdftotext', args, o); } catch (e) {
+      if (i < 2 && process.platform === 'win32' && e.status >= 0xC0000000) continue;
+      throw e;
+    }
+  }
+}
+
 /** Paginas de um PDF (pdftotext; alternativa markitdown). opts.silencioso: sem os avisos do pdftotext na tela.
  *  -layout mantem as linhas como na pagina (sem ele o pdftotext gruda a palavra hifenizada no rodape). */
 function pdfPaginas(arq, ocr, opts) {
   if (tem('pdftotext')) {
     const o = { maxBuffer: 512 * 1024 * 1024 }; if (opts && opts.silencioso) o.stdio = ['ignore', 'pipe', 'ignore'];
-    const txt = execFileSync('pdftotext', ['-enc', 'UTF-8', '-layout', arq, '-'], o).toString('utf8');
+    const txt = pdftotext(['-enc', 'UTF-8', '-layout', arq, '-'], o).toString('utf8');
     const pags = txt.split('\f'); if (pags.length > 1 && !pags[pags.length - 1].trim()) pags.pop();
     if (ocr && tem('pdftoppm') && tem('tesseract')) {
       pags.forEach((p, i) => {
@@ -273,4 +284,4 @@ function extrairTexto(arquivo, opts) {
   return r;
 }
 
-module.exports = { extrairTexto, limparPaginasPdf, htmlParaTexto, decodificarEntidades, decodificarPagina, pdfPaginas, docxTexto, tem };
+module.exports = { extrairTexto, limparPaginasPdf, htmlParaTexto, decodificarEntidades, decodificarPagina, pdfPaginas, pdftotext, docxTexto, tem };
