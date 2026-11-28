@@ -5,6 +5,8 @@ description: "Salva o estado do trabalho no HANDOFF.md do caso para continuar de
 
 # Handoff (passagem de bastão)
 
+> **No WrapAdv:** o HANDOFF.md do caso fica na própria pasta do caso aberto (`<área>/<cliente>/<caso>/HANDOFF.md`).
+
 1. Identifique o caso em andamento (ou "geral" se não houver).
 2. Escreva o handoff (curto, objetivo, até 40 linhas):
    ```

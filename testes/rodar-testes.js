@@ -2139,6 +2139,53 @@ console.log('\n12o. Skill de terceiros: auditoria local antes de instalar (quare
   t('terceiros: /habilidades cita auditar e instalar-terceiro (fluxo em references/terceiros.md); contexto fixo continua 3.869; script instalado', /\*\*auditar /.test(hab) && /\*\*instalar-terceiro /.test(hab) && fs.existsSync(path.join(RAIZ, 'skills', 'habilidades', 'references', 'terceiros.md')) && mp12.fixo === 3869 && fs.existsSync(path.join(CL12, 'advogado', 'scripts', 'auditar-skill.js')) && fs.existsSync(path.join(CL12, 'advogado', 'scripts', 'lib', 'auditoria.js')), mp12.fixo);
 }
 
+console.log('\n12p. Layout do WrapAdv: área/cliente/caso com a fase no caso.json');
+{
+  const WA = path.join(TMP, 'WRAPADV');
+  const mkCaso = (rel, fase) => {
+    const d = path.join(WA, ...rel.split('/'));
+    fs.mkdirSync(path.join(d, 'pecas'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'caso.json'), JSON.stringify({ id: 'x' + rel.length, titulo: rel.split('/')[2], fase, numeroCnj: '0001234-56.2026.8.16.0001' }));
+    fs.writeFileSync(path.join(d, 'DOSSIE.md'), '# Dossiê\n');
+    fs.writeFileSync(path.join(d, 'HANDOFF.md'), '# Handoff\n');
+    return d;
+  };
+  fs.mkdirSync(path.join(WA, '_cadastro'), { recursive: true });
+  fs.writeFileSync(path.join(WA, 'CLAUDE.md'), '# Escritório\n');
+  fs.writeFileSync(path.join(WA, 'PRAZOS.md'), '# Prazos\n');
+  const ativo = mkCaso('civel/silva/revisional', 'ativo');
+  const arq = mkCaso('trabalhista/souza/reclamatoria', 'arquivado');
+  const envW = Object.assign({}, env, { ADVOGADO_ESCRITORIO: WA, ADVOGADO_LAYOUT: 'wrapadv' });
+  const nodeW = (script, args, entrada) => { const x = spawnSync(process.execPath, [path.join(BASE, 'scripts', script)].concat(args || []), { env: envW, input: entrada == null ? '' : JSON.stringify(entrada), encoding: 'utf8' }); return { code: x.status, out: x.stdout || '', err: x.stderr || '' }; };
+  const jW = (x) => { try { return JSON.parse(x.out); } catch (e) { return {}; } };
+  const SW = 'sessao-wrapadv';
+
+  const cfgAntes = fs.readFileSync(path.join(BASE, 'config.json'), 'utf8');
+  let x = nodeW('sessao-inicio.js', [], { session_id: SW, cwd: ativo, source: 'startup' });
+  const ctx = JSON.stringify(jW(x));
+  t('wrapadv: SessionStart avisa que roda dentro do WrapAdv e vincula a conversa ao caso pela pasta aberta', x.code === 0 && /DENTRO DO WRAPADV/.test(ctx) && /civel\/silva\/revisional/.test(ctx), x.err || ctx.slice(0, 400));
+  t('wrapadv: não cria CASOS/ nem PECAS/ na raiz; cria MEMORIA/, ESTILO/amostras e WIKI/', !fs.existsSync(path.join(WA, 'CASOS')) && !fs.existsSync(path.join(WA, 'PECAS')) && fs.existsSync(path.join(WA, 'MEMORIA')) && fs.existsSync(path.join(WA, 'ESTILO', 'amostras')) && fs.existsSync(path.join(WA, 'WIKI', 'raw')), fs.readdirSync(WA).join('|'));
+  t('wrapadv: o escritório e o layout vindos do ambiente nunca são gravados no config.json do mod', fs.readFileSync(path.join(BASE, 'config.json'), 'utf8') === cfgAntes && !/WRAPADV/.test(cfgAntes));
+
+  x = nodeW('statusline.js', [], { session_id: SW, model: { display_name: 'Opus' }, workspace: { current_dir: ativo }, context_window: { used_percentage: 10, context_window_size: 200000 } });
+  t('wrapadv: statusline mostra o caso e a fase do caso.json', /revisional \(Ativos\)/.test(x.out), x.out + x.err);
+
+  const casosLib = require(path.join(RAIZ, 'scripts', 'lib', 'casos'));
+  const lista = casosLib.listar(WA).map((k) => k.rel).sort();
+  t('wrapadv: listar acha os casos pelo caso.json e ignora _cadastro/MEMORIA/ESTILO', lista.length === 2 && lista.includes('civel/silva/revisional') && lista.includes('trabalhista/souza/reclamatoria'), lista.join('|'));
+  t('wrapadv: buscar acha o caso também pelo número CNJ do caso.json', casosLib.buscar('0001234-56.2026', WA).length === 2);
+
+  x = nodeW('guarda-escrita.js', [], { session_id: SW, tool_name: 'Edit', tool_input: { file_path: path.join(arq, 'DOSSIE.md'), old_string: 'D', new_string: 'E' } });
+  t('wrapadv: mexer em caso arquivado (fase no caso.json) pede confirmação', decisao(jW(x)) === 'ask', x.out);
+  x = nodeW('guarda-escrita.js', [], { session_id: SW, tool_name: 'Write', tool_input: { file_path: path.join(ativo, 'pecas', 'minuta.md'), content: 'Excelentíssimo...' } });
+  t('wrapadv: minuta na pasta pecas/ do caso ativo não é barrada', decisao(jW(x)) !== 'deny' && decisao(jW(x)) !== 'ask', x.out);
+
+  x = nodeW('primeira-execucao.js', ['varrer']);
+  t('wrapadv: primeira execução não reorganiza pastas (o WrapAdv cria e adota casos)', x.code === 2 && /WrapAdv/.test(x.out), x.out);
+  x = nodeW('doutor.js', []);
+  t('wrapadv: doutor não cobra CASOS/ nem ESTRUTURA.md', !/CASOS\/|ESTRUTURA\.md/.test(x.out), x.out.slice(0, 600));
+}
+
 console.log('\n13. Desinstalação');
 r = node(path.join(RAIZ, 'scripts', 'instalar.js'), ['--desinstalar']);
 const st3 = JSON.parse(fs.readFileSync(path.join(CL, 'settings.json'), 'utf8'));

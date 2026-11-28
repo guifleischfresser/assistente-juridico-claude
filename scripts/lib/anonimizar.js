@@ -26,8 +26,10 @@ const CONVERTE_EXT = /\.(pdf|docx|html?)$/i;
 const nfc = (s) => String(s || '').normalize('NFC');
 const tabelaDe = (pastaCaso) => path.join(pastaCaso, PASTA_TABELA, 'tabela.json');
 const copiasDe = (pastaCaso) => path.join(pastaCaso, PASTA_COPIAS);
-/** Pasta do caso (CASOS/<fase>/<caso>) que contem o arquivo, ou null. Tolera NFD (macOS) e caixa (Windows). */
+/** Pasta do caso (CASOS/<fase>/<caso>, ou <area>/<cliente>/<caso> no WrapAdv) que contem o arquivo, ou null. Tolera NFD (macOS) e caixa (Windows). */
 function pastaDoCaso(arquivo, esc) {
+  const kc = require('./casos');
+  if (kc.ehWrapadv(esc)) return kc.pastaDoArquivo(nfc(arquivo), esc); // WrapAdv: <area>/<cliente>/<caso>/caso.json
   const raiz = path.join(esc || c.config().escritorio, 'CASOS');
   const a = nfc(c.norm(arquivo)), b = nfc(c.norm(raiz));
   if (!a.startsWith(b + '/')) return null;

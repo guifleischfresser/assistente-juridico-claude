@@ -6,6 +6,8 @@ argument-hint: "[listar | abrir <nome> | ativar <nome> | arquivar <nome> | reabr
 
 # Casos
 
+> **No WrapAdv:** os casos ficam em `<área>/<cliente>/<caso>/` e a fase está no `caso.json`. Não crie nem mova pastas de caso: peça ao advogado para usar a tela do WrapAdv (Novo caso, Adotar pasta, mudar fase). Você continua lendo e atualizando DOSSIE.md, HANDOFF.md e PRAZOS.md do caso aberto.
+
 Pedido: $ARGUMENTS (vazio = listar)
 
 - **listar**: Glob `CASOS/*/*/DOSSIE.md`. Mostre uma tabela por fase (Em análise, Ativos, Arquivados) com nome, fase e a primeira pendência aberta do dossiê. Não leia dossiês inteiros só para listar (economia de limite).

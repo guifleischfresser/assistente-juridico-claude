@@ -19,8 +19,12 @@ c.lerEntrada().then((e) => {
     partes.push('⚖️ ' + (cfg.nomeCurto || 'Escritório'));
 
     const dir = (e.workspace && e.workspace.current_dir) || e.cwd || process.cwd();
-    const casos = path.join(cfg.escritorio, 'CASOS');
-    if (c.dentroDe(dir, casos)) {
+    const kc = require('./lib/casos');
+    const casos = kc.raizCasos(cfg.escritorio);
+    const relW = cfg.layout === 'wrapadv' ? kc.casoDoArquivo(path.join(dir, '.'), cfg.escritorio) : null;
+    if (relW) {
+      partes.push('📁 ' + kc.nomeDoRel(relW).replace(/^\d{4}[-_]/, '').replace(/[-_]+/g, ' ') + ' (' + kc.faseDaPasta(kc.pastaDoRel(relW, cfg.escritorio), cfg.escritorio) + ')');
+    } else if (cfg.layout !== 'wrapadv' && c.dentroDe(dir, casos)) {
       const rel = path.relative(casos, dir).split(/[\\/]/);
       partes.push('📁 ' + (rel[1] ? rel[1].replace(/^\d{4}[-_]/, '').replace(/[-_]+/g, ' ') + ' (' + rel[0] + ')' : rel[0]));
     } else if (c.dentroDe(dir, cfg.escritorio)) partes.push('📁 ESCRITÓRIO');

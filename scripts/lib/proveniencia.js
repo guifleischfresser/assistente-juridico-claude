@@ -45,7 +45,7 @@ function contexto(sessaoId, sessao, escritorio) {
   const r = { sessao: sessaoId ? String(sessaoId).slice(0, 36) : null };
   if (s.ultimaPeca) { r.pecaTipo = tipoPeca(s.ultimaPeca); r.pecaId = impressao(s.ultimaPeca); }
   if (s.casoAtivo) r.casoId = impressao(s.casoAtivo);
-  else if ((s.casosTocados || []).length) r.casoId = impressao(path.join(escritorio || '', 'CASOS', s.casosTocados[s.casosTocados.length - 1]));
+  else if ((s.casosTocados || []).length) r.casoId = impressao(require('./casos').pastaDoRel(s.casosTocados[s.casosTocados.length - 1], escritorio || undefined));
   return r;
 }
 

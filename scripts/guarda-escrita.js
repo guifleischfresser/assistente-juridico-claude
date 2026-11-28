@@ -55,7 +55,7 @@ c.rodarHook('guarda-escrita', (ent) => {
   try {
     const ehDocJuridico = /\.(md|txt|html?|rtf|xml)$/i.test(arq) && (require('./memoria').ehPeca(arq) ||
       ['PECAS', 'EXPORTADOS', 'MODELOS'].some((p) => c.dentroDe(arq, path.join(esc, p))) ||
-      (c.dentroDe(arq, path.join(esc, 'CASOS')) && !/[\\/](autos-md|_versoes)[\\/]/i.test(arq)) || !!require('./lib/mapa').emPastaExterna(arq));
+      (require('./lib/casos').dentroDeCaso(arq, esc) && !/[\\/](autos-md|_versoes)[\\/]/i.test(arq)) || !!require('./lib/mapa').emPastaExterna(arq));
     if (ehDocJuridico && novoTexto) {
       const inj = require('./lib/injecao');
       const oc = inj.ocultoNoTexto(novoTexto);
@@ -120,7 +120,7 @@ c.rodarHook('guarda-escrita', (ent) => {
   }
 
   // 6. Caso arquivado
-  if (existe && c.dentroDe(arq, path.join(esc, 'CASOS', 'Arquivados'))) {
+  if (existe && require('./lib/casos').ehArquivado(arq, esc)) {
     return ask('Esse caso está arquivado. Quer mesmo que eu mexa nele? (Para reabrir o caso, use /casos.)');
   }
 

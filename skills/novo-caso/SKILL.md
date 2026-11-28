@@ -6,6 +6,8 @@ argument-hint: "[nome do cliente ou assunto]"
 
 # Novo caso
 
+> **No WrapAdv:** os casos ficam em `<área>/<cliente>/<caso>/` e a fase está no `caso.json`. Não crie nem mova pastas de caso: peça ao advogado para usar a tela do WrapAdv (Novo caso, Adotar pasta, mudar fase). Você continua lendo e atualizando DOSSIE.md, HANDOFF.md e PRAZOS.md do caso aberto.
+
 1. Pergunte (uma de cada vez, pulando o que já foi dito em $ARGUMENTS): cliente (nome curto), assunto, parte contrária, se já existe processo (número, juízo, sistema, **tribunal e comarca**), fase (**Em análise** = consulta/triagem; **Ativos** = contratado/em andamento), prazos conhecidos.
 2. Nome da pasta: `AAAA-<cliente-curto>-<assunto>` em minúsculas, sem acentos, com hífens (ex.: `2026-silva-revisional-banco`). Confira se já existe caso parecido em `CASOS/*/` antes (Glob) e pergunte se é o mesmo.
 3. Copie `CASOS/_MODELO-DE-CASO/` para `CASOS/<fase>/<pasta>/` (use o shell: `Copy-Item -Recurse` no PowerShell ou `cp -r` no bash; se não houver shell disponível, crie os arquivos com Write).

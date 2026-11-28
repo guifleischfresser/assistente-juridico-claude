@@ -63,7 +63,7 @@ function textoDe(arq) {
 function ehPeca(arq) {
   if (!arq || !/\.(md|docx)$/i.test(arq)) return false;
   const esc = c.config().escritorio;
-  return c.dentroDe(arq, path.join(esc, 'PECAS')) || (c.dentroDe(arq, path.join(esc, 'CASOS')) && /[\\/]pecas[\\/]/i.test(arq));
+  return c.dentroDe(arq, path.join(esc, 'PECAS')) || require('./lib/casos').ehPecaDeCaso(arq, esc);
 }
 function lerIndice() { return c.lerJSON(caminhos().indice, { pecas: {} }) || { pecas: {} }; }
 function idDe(arq) { return sha(c.norm(arq)).slice(0, 16); }

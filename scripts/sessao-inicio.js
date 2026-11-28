@@ -29,10 +29,16 @@ c.rodarHook('sessao-inicio', (ent) => {
     } catch (e) { c.log('erros', 'plugin.json: ' + e.message); }
   }
   const modelo = path.join(c.P.base, 'modelo-escritorio');
-  const criados = garantirEscritorio(esc, modelo);
+  const criados = garantirEscritorio(esc, modelo, cfg.layout);
   const partes = [];
+  const noWrapadv = cfg.layout === 'wrapadv';
 
-  partes.push('Advogado Claude Mod v' + c.VERSAO + ' ativo. ESCRITORIO do usuário: ' + esc + ' (mapa oficial em ESTRUTURA.md).');
+  if (noWrapadv) {
+    partes.push('Advogado Claude Mod v' + c.VERSAO + ' ativo DENTRO DO WRAPADV. Escritório: ' + esc + '. Os casos ficam em <área>/<cliente>/<caso>/ (cada um com caso.json, DOSSIE.md, HANDOFF.md, PRAZOS.md e pecas/); a fase (consulta, ativo, suspenso, arquivado) fica no caso.json e é mudada pelo app, não por você. ' +
+      'Não crie CASOS/ nem PECAS/ na raiz e não abra casos novos: o advogado cria e adota casos no WrapAdv. Minutas vão para pecas/ do caso aberto. Memória e estilo continuam em MEMORIA/ e ESTILO/perfil-de-escrita.md (sem dados de clientes). Modelos de peça ficam em ESTILO/modelos/.');
+  } else {
+    partes.push('Advogado Claude Mod v' + c.VERSAO + ' ativo. ESCRITORIO do usuário: ' + esc + ' (mapa oficial em ESTRUTURA.md).');
+  }
   if (criados.length) partes.push('Itens recriados no ESCRITORIO nesta sessão: ' + criados.slice(0, 10).join(', ') + (criados.length > 10 ? '…' : '') + '.');
 
   // Modo plugin: o CLAUDE.md da raiz do plugin NAO e carregado pelo Claude Code; ate o PE instalar-plugin
@@ -45,7 +51,7 @@ c.rodarHook('sessao-inicio', (ent) => {
   }
 
   // Onboarding
-  if (!cfg.onboardingConcluido) {
+  if (!cfg.onboardingConcluido && !noWrapadv) { // no WrapAdv a configuração das pastas é feita pelo app
     const est = c.lerJSON(path.join(c.P.estado, 'primeira-execucao.json'), null);
     let prox = '';
     try { const { ETAPAS } = require('./primeira-execucao'); const p = ETAPAS.find(([n]) => !(est && est.etapas && est.etapas[n] && est.etapas[n].feito)); prox = p ? p[0] : ''; } catch (e) { /* */ }
@@ -68,9 +74,12 @@ c.rodarHook('sessao-inicio', (ent) => {
   }
   // Uma conversa por processo: retomada de conversa ja vinculada a um caso
   try {
-    const rel = require('./lib/casos').vinculado(ent.session_id);
+    const kcs = require('./lib/casos');
+    let rel = kcs.vinculado(ent.session_id);
+    // WrapAdv: cada conversa já nasce dentro da pasta de um caso (cwd). Vincula sozinho.
+    if (!rel && noWrapadv && ent.cwd) { rel = kcs.casoDoArquivo(path.join(ent.cwd, 'DOSSIE.md'), esc); if (rel) kcs.vincular(ent.session_id, rel); }
     if (rel) {
-      const pasta = path.join(esc, 'CASOS', rel);
+      const pasta = require('./lib/casos').pastaDoRel(rel, esc);
       const s = c.lerSessao(ent.session_id); if (s.casoAtivoRel !== rel) { s.casoAtivo = pasta; s.casoAtivoRel = rel; c.gravarSessao(ent.session_id, s); }
       // consentimento do cliente: avisa UMA vez por conversa e situacao (sem registro, revogado, anonimizacao exigida e desligada)
       try {
@@ -78,7 +87,7 @@ c.rodarHook('sessao-inicio', (ent) => {
         const marca = rel + '|' + stc.situacao + '|' + av.length;
         if (av.length && s.avisoConsentimento !== marca) { partes.splice(1, 0, 'CONSENTIMENTO DO CLIENTE (diga ao advogado uma vez, em uma linha; não trave o trabalho): ' + av.join(' ')); s.avisoConsentimento = marca; c.gravarSessao(ent.session_id, s); }
       } catch (e) { c.log('erros', 'consentimento sessao: ' + e.message); }
-      partes.splice(1, 0, '📁 ESTA CONVERSA É DO PROCESSO "' + rel + '" (' + pasta + '). Trabalhe só nele: leia DOSSIE.md e HANDOFF.md desse caso quando precisar (ou rode node "' + path.join(c.P.base, 'scripts', 'processo.js') + '" abrir "' + rel.split('/')[1] + '"). Não leia nem use outros casos sem o advogado pedir; dados do cliente ficam só na pasta do caso, nunca em MEMORIA/.');
+      partes.splice(1, 0, '📁 ESTA CONVERSA É DO PROCESSO "' + rel + '" (' + pasta + '). Trabalhe só nele: leia DOSSIE.md e HANDOFF.md desse caso quando precisar (ou rode node "' + path.join(c.P.base, 'scripts', 'processo.js') + '" abrir "' + require('./lib/casos').nomeDoRel(rel) + '"). Não leia nem use outros casos sem o advogado pedir; dados do cliente ficam só na pasta do caso, nunca em MEMORIA/.');
     } else if (cfg.onboardingConcluido && ent.source === 'startup') {
       partes.push('Dica de organização: uma conversa por processo. Se o advogado falar de um caso específico, abra com a skill processo (/processo <nome ou número>) — ela carrega só o dossiê e o handoff daquele caso.');
     }
