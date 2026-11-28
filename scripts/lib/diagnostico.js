@@ -53,6 +53,9 @@ function regrasEsperadas(esc) {
 /** Pastas de origem apontadas nos DOSSIE.md dos casos (casos importados). Limitado para ser rapido. */
 function pastasOriginaisDosCasos(esc, limite) {
   const r = [];
+  if (require('./casos').ehWrapadv(esc)) { // WrapAdv: cada caso já é a própria pasta (adotada no lugar), sem "Pasta original"
+    return r;
+  }
   for (const fase of ['Ativos', 'Em análise']) {
     const d = path.join(esc, 'CASOS', fase);
     let nomes = []; try { nomes = fs.readdirSync(d); } catch (e) { continue; }

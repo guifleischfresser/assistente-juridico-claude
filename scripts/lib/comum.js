@@ -43,9 +43,27 @@ function gravarJSON(arq, obj) {
   fs.renameSync(tmp, arq);
 }
 
+/**
+ * Layout das pastas de casos:
+ *  - "classico": ESCRITORIO/CASOS/<fase>/<caso>/ (instalacao propria do assistente);
+ *  - "wrapadv":  <raiz>/<area>/<cliente>/<caso>/ com caso.json (app WrapAdv); a fase fica no caso.json.
+ * Explicito (variavel ou config) vale mais; sem ele, raiz com _cadastro/ e sem CASOS/ e WrapAdv.
+ */
+function layoutDoEscritorio(esc, explicito) {
+  if (explicito === 'wrapadv' || explicito === 'classico') return explicito;
+  try {
+    if (fs.existsSync(path.join(esc, '_cadastro')) && !fs.existsSync(path.join(esc, 'CASOS'))) return 'wrapadv';
+  } catch (e) { /* ignora */ }
+  return 'classico';
+}
+
 function config() {
   const c = lerJSON(P.config, {}) || {};
+  // WrapAdv: a sessao do app passa a pasta do escritorio e o layout por variavel de ambiente
+  // (settings.json da sessao). Vale so para aquela conversa; o config.json global nao muda.
+  if (process.env.ADVOGADO_ESCRITORIO) c.escritorio = process.env.ADVOGADO_ESCRITORIO;
   if (!c.escritorio) c.escritorio = path.join(os.homedir(), 'ESCRITORIO');
+  c.layout = layoutDoEscritorio(c.escritorio, process.env.ADVOGADO_LAYOUT || c.layout);
   if (!c.limiteContexto) c.limiteContexto = 75;
   if (!c.limites) c.limites = {};
   c.limites.skillsPorDia = c.limites.skillsPorDia || 3;
@@ -204,6 +222,6 @@ function acharSigilo(texto) {
 module.exports = {
   normReal,
   problemasYaml,
-  VERSAO, P, garantirDir, lerJSON, gravarJSON, config, lerEntrada, responder, log, rodarHook,
+  VERSAO, P, garantirDir, lerJSON, gravarJSON, config, layoutDoEscritorio, lerEntrada, responder, log, rodarHook,
   norm, dentroDe, carimbo, hojeISO, lerSessao, gravarSessao, versionar, lerFrontmatter, acharSigilo,
 };

@@ -430,6 +430,10 @@ function definirNome(nome) {
 
 function principal() {
   const cmd = args[0] || 'estado';
+  // Dentro do WrapAdv quem organiza as pastas e cria/adota casos é o próprio app.
+  if (c.config().layout === 'wrapadv' && ['varrer', 'registrar', 'subpastas', 'dossie', 'dossies', 'autopiloto', 'resolver'].includes(cmd)) {
+    return sair('Este escritório é organizado pelo WrapAdv: crie ou adote casos pela tela do WrapAdv (Casos > Novo caso / Adotar pasta). Aqui eu não mexo na estrutura das pastas.', 2);
+  }
   const pos = posicionais();
   const e = ler();
   switch (cmd) {

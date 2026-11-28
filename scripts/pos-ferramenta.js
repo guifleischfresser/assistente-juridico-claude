@@ -28,8 +28,8 @@ c.rodarHook('pos-ferramenta', (ent) => {
       const mem = require('./memoria');
       if (mem.ehPeca(inp.file_path)) { mem.registrarRascunho(inp.file_path); s.pecasDesdeReflexao = (s.pecasDesdeReflexao || 0) + 1; }
       const esc = c.config().escritorio;
-      const m = c.norm(inp.file_path).slice(c.norm(path.join(esc, 'CASOS')).length + 1).split('/');
-      if (c.dentroDe(inp.file_path, path.join(esc, 'CASOS')) && m.length > 2) { const caso = m[0] + '/' + m[1]; s.casosTocados = Array.from(new Set((s.casosTocados || []).concat([caso]))).slice(-20); }
+      const caso = require('./lib/casos').casoDoArquivo(inp.file_path, esc);
+      if (caso) s.casosTocados = Array.from(new Set((s.casosTocados || []).concat([caso]))).slice(-20);
     }
     c.gravarSessao(ent.session_id, s);
   } catch (e) { c.log('erros', 'contadores pos: ' + e.message); }
@@ -58,7 +58,7 @@ c.rodarHook('pos-ferramenta', (ent) => {
       const kc = require('./lib/casos'); const rel = kc.casoDoArquivo(inp.file_path, esc);
       if (rel && s.casoAtivoRel && rel !== s.casoAtivoRel && s.avisoOutroCaso !== rel) {
         s.avisoOutroCaso = rel; mudou = true;
-        avisos.push('Atenção: esta conversa é do processo "' + s.casoAtivoRel + '", mas acabou de ser alterado um arquivo de OUTRO caso ("' + rel + '"). Confirme com o advogado se foi intencional e sugira abrir uma conversa separada para cada processo (/processo ' + rel.split('/')[1] + ') para não misturar dados de clientes.');
+        avisos.push('Atenção: esta conversa é do processo "' + s.casoAtivoRel + '", mas acabou de ser alterado um arquivo de OUTRO caso ("' + rel + '"). Confirme com o advogado se foi intencional e sugira abrir uma conversa separada para cada processo (/processo ' + kc.nomeDoRel(rel) + ') para não misturar dados de clientes.');
       }
       if (mudou) { c.gravarSessao(ent.session_id, s); mudou = false; }
       // erros que o advogado ja corrigiu (nivel aviso; o nivel bloqueio e barrado antes, na guarda-escrita)
@@ -112,7 +112,7 @@ c.rodarHook('pos-ferramenta', (ent) => {
   // Anti-alucinacao: toda peca escrita no ESCRITORIO passa pelo verificador de citacoes
   if (['Write', 'Edit', 'MultiEdit'].includes(nome) && /\.md$/i.test(inp.file_path || '')) {
     const cfgE = c.config();
-    const ehPeca = c.dentroDe(inp.file_path, path.join(cfgE.escritorio, 'PECAS')) || (c.dentroDe(inp.file_path, path.join(cfgE.escritorio, 'CASOS')) && /[\\/]pecas[\\/]/i.test(inp.file_path));
+    const ehPeca = c.dentroDe(inp.file_path, path.join(cfgE.escritorio, 'PECAS')) || require('./lib/casos').ehPecaDeCaso(inp.file_path, cfgE.escritorio);
     if (ehPeca) {
       try {
         const fs = require('fs');

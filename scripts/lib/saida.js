@@ -133,7 +133,7 @@ function caminhosNoTexto(texto, esc, opcoes) {
     const casos = require('./casos').listar(esc).filter((k) => !k.nome.startsWith('_'));
     for (const k of casos) {
       const abs = nfc(path.resolve(k.pasta)).replace(/\\/g, '/');
-      for (const alvo of [abs, 'CASOS/' + nfc(k.rel)]) {
+      for (const alvo of (require('./casos').ehWrapadv(esc) ? [abs, nfc(k.rel)] : [abs, 'CASOS/' + nfc(k.rel)])) {
         const a = win ? alvo.toLowerCase() : alvo;
         let i = 0;
         while ((i = cmp.indexOf(a, i)) >= 0) {

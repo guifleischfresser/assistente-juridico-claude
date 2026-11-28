@@ -75,9 +75,10 @@ function diagnosticar() {
   try { fs.accessSync(esc, fs.constants.W_OK); gravavel = true; } catch (e) { /* */ }
   add('escritorio', fs.existsSync(esc) && gravavel, fs.existsSync(esc) ? (gravavel ? 'Pasta do escritório “' + path.basename(esc) + '” acessível' : 'Não consigo gravar na pasta do escritório “' + path.basename(esc) + '” — ' + CONS + '.') : 'Não acho a pasta do escritório “' + path.basename(esc) + '” — se você mudou ela de lugar, me diz onde ela está agora.', 'erro', 'pastas', esc);
   if (fs.existsSync(esc)) {
-    const { PASTAS } = require('./lib/escritorio');
-    const faltam = PASTAS.filter((p) => !fs.existsSync(path.join(esc, p)));
-    const arqs = ['ESTRUTURA.md', 'PRAZOS.md', 'CLAUDE.md', 'CASOS/_MODELO-DE-CASO/DOSSIE.md'].filter((p) => !fs.existsSync(path.join(esc, p)));
+    const { pastasDoLayout } = require('./lib/escritorio');
+    const faltam = pastasDoLayout(cfg.layout).filter((p) => !fs.existsSync(path.join(esc, p)));
+    const esperados = cfg.layout === 'wrapadv' ? ['PRAZOS.md', 'CLAUDE.md'] : ['ESTRUTURA.md', 'PRAZOS.md', 'CLAUDE.md', 'CASOS/_MODELO-DE-CASO/DOSSIE.md'];
+    const arqs = esperados.filter((p) => !fs.existsSync(path.join(esc, p)));
     add('pastas', !faltam.length && !arqs.length, faltam.length || arqs.length ? 'Faltam algumas gavetas no escritório (' + faltam.concat(arqs).slice(0, 5).join(', ') + ') — ' + CONS + ', sem mexer nos seus arquivos.' : 'Escritório completo, com todas as gavetas', 'erro', 'pastas', faltam.concat(arqs).join(', '));
   }
   if (/OneDrive|Dropbox|Google Drive|iCloud|CloudStorage/i.test(esc)) add('nuvem', false, 'A pasta do escritório fica numa pasta que copia tudo pra nuvem — por sigilo, o ideal é mudar ela pra uma pasta só deste computador.', 'aviso', null, esc);
@@ -279,7 +280,7 @@ function consertar(r) {
   }
   if (precisa.has('pastas') || precisa.has('reinstalar')) {
     const { garantirEscritorio } = require('./lib/escritorio');
-    const criados = garantirEscritorio(cfg.escritorio, path.join(c.P.base, 'modelo-escritorio'));
+    const criados = garantirEscritorio(cfg.escritorio, path.join(c.P.base, 'modelo-escritorio'), cfg.layout);
     if (criados.length) feitos.push('Recriei no escritório o que faltava: ' + criados.slice(0, 12).join(', ') + (criados.length > 12 ? '…' : ''));
   }
   if (precisa.has('agentes')) {
