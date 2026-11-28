@@ -138,7 +138,8 @@ if ($obtido -ne "$($fx.sha256)".ToLower() -or $obtido -ne $publicado) { Remove-I
 "CHECKSUM OK $obtido ($($fx.tag))"
 $pac = Join-Path $d "pacote"
 if (Test-Path -LiteralPath $pac) { Remove-Item -LiteralPath $pac -Recurse -Force }
-Expand-Archive -LiteralPath $zip -DestinationPath $pac -Force
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::ExtractToDirectory($zip, $pac)
 try { Get-ChildItem -LiteralPath $pac -Recurse -File | Unblock-File -ErrorAction SilentlyContinue } catch { }
 "PACOTE=" + (Join-Path $pac "advogado-claude-mod")
 ```
