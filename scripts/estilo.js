@@ -8,7 +8,6 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
 const c = require('./lib/comum');
 const { docxTexto } = require('./preparar-autos');
 
@@ -21,7 +20,7 @@ function textoDe(arq) {
   const ext = path.extname(arq).toLowerCase();
   try {
     if (ext === '.docx') return docxTexto(arq).texto;
-    if (ext === '.pdf') return execFileSync('pdftotext', ['-enc', 'UTF-8', arq, '-'], { maxBuffer: 256 * 1024 * 1024 }).toString('utf8');
+    if (ext === '.pdf') return require('./lib/extrair').pdftotext(['-enc', 'UTF-8', arq, '-'], { maxBuffer: 256 * 1024 * 1024 }).toString('utf8');
     if (['.txt', '.md'].includes(ext)) return fs.readFileSync(arq, 'utf8');
   } catch (e) { return null; }
   return null;
