@@ -51,7 +51,7 @@ if (git && git.status === 0 && git.stdout) {
   arquivos.sort((a, b) => (a.nome < b.nome ? -1 : a.nome > b.nome ? 1 : 0));
 }
 const naoAscii = arquivos.filter((a) => /[^\x20-\x7e]/.test(a.nome));
-if (naoAscii.length) { console.error('ERRO: nomes de arquivo não-ASCII quebram o Expand-Archive do PowerShell 5.1: ' + naoAscii.map((a) => a.nome).join(', ')); process.exit(1); }
+if (naoAscii.length) { console.error('ERRO: nomes de arquivo não-ASCII quebram a extração do zip no Windows PowerShell 5.1: ' + naoAscii.map((a) => a.nome).join(', ')); process.exit(1); }
 const bomPs = arquivos.filter((a) => /\.(ps1|bat)$/.test(a.nome) && /[^\x00-\x7f]/.test(a.dados.toString('latin1')));
 if (bomPs.length) { console.error('ERRO: .ps1/.bat devem ser ASCII (PowerShell 5.1): ' + bomPs.map((a) => a.nome).join(', ')); process.exit(1); }
 const placeholders = arquivos.filter((a) => /\.(md)$/.test(a.nome) && a.dados.toString('utf8').includes('<OWNER>'));
