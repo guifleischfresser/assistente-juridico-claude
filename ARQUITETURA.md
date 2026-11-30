@@ -33,7 +33,7 @@ Conferido na documentação oficial antes da implementação:
 | SessionStart | `sessao-inicio.js` |
 | PreToolUse guards | `guarda-escrita.js` e `guarda-sigilo.js` |
 | PostToolUse monitor de contexto e scanner de injeção | `pos-ferramenta.js` |
-| Stop "⚠️ HANDOFF AUTOMÁTICO" em 75% | `gatilho-handoff.js` (`limiteContexto` configurável) |
+| Stop "⚠️ HANDOFF AUTOMÁTICO" aos 450 mil tokens usados | `gatilho-handoff.js` (`limiteContextoTokens` configurável; o instalador grava o mesmo valor em `env.CLAUDE_CODE_AUTO_COMPACT_WINDOW`) |
 | pt-BR, effort médio, tema escuro | `language`, `effortLevel: medium`, `theme: dark` (definidos só se ausentes) |
 | Não portado | Atualização de grafo, limite por fase do projeto e checagem de atualização (dependeria de rede, o que viola o local-first) |
 
@@ -48,7 +48,7 @@ Conferido na documentação oficial antes da implementação:
 └── advogado/                  "base"
     ├── scripts/               hooks + CLIs (Node puro, zero npm)
     ├── modelo-escritorio/     template para recriar pastas faltantes
-    ├── config.json            escritorio, nome, limiteContexto, limites de auto-skill, formatação
+    ├── config.json            escritorio, nome, limiteContextoTokens, limites de auto-skill, formatação
     ├── estado/ logs/          sessão, contexto %, cache de prazos, pedidos (só radicais)
     ├── habilidades/           registro.json, candidatas.json, CHANGELOG.md, rascunhos/, versoes/, _aposentadas/, changelog-harness.md
     ├── versoes-harness/       backups de CLAUDE.md/memória antes de cada edição
@@ -66,7 +66,7 @@ O padrão é `%USERPROFILE%\ESCRITORIO`, e não Documentos, porque Documentos é
 | UserPromptSubmit | registro-pedidos.js | Detector de repetição. Guarda **só radicais** (descarta nomes próprios e números) e usa Jaccard ≥0,5 em 30 dias. Na 3ª ocorrência sem skill que cubra o pedido, cria uma candidata e aponta para `criar-skill-automatica`. |
 | PreToolUse Write/Edit | guarda-escrita.js | Bloqueia: alterar amostras de estilo e WIKI/raw; escrever direto em skill viva auto-* ou de núcleo; PII forte em arquivos do harness; CLAUDE.md global >80 linhas; sobrescrever arquivo não lido; tabela de anonimização fora da pasta do caso e dado real de caso anonimizado no harness (§17); editar à mão ou copiar para fora o registro de consentimento (§18); editar à mão o manifesto de integridade (§21). Pede confirmação em Arquivados. Faz **backup antes de toda alteração**. |
 | PreToolUse Bash/PowerShell/Web/MCP/Read/Grep | guarda-sigilo.js | **ask** em qualquer transferência para fora (curl POST/-F/-T, scp, rsync, rclone, git push, gh create, s3/gsutil/azcopy, Invoke-WebRequest -Body/-InFile, Send-MailMessage, requests.post, smtplib, fetch), em cópias para pastas de nuvem e em ferramentas MCP de envio/criação. **deny** em busca web contendo CPF/CNPJ/nº CNJ e em exclusão em massa no ESCRITORIO. Anonimização (§17): **ask** ao ler o original de caso anonimizado; **deny** na tabela (Read/Grep/terminal). |
-| PostToolUse * | pos-ferramenta.js | Scanner de injeção em Read/WebFetch; checagem de citações a cada escrita de peça; validação automática de rascunho de skill; contador de uso; aviso único entre 65% e 75% de contexto. |
+| PostToolUse * | pos-ferramenta.js | Scanner de injeção em Read/WebFetch; checagem de citações a cada escrita de peça; validação automática de rascunho de skill; contador de uso; aviso único 50 mil tokens antes do limite do handoff (450 mil). |
 | Stop | gatilho-handoff.js | ≥ limite → `block` + "⚠️ HANDOFF AUTOMÁTICO…". Respeita `stop_hook_active` e só dispara de novo após mais 10 pontos. |
 | statusLine | statusline.js | `⚖️ nome │ 📁 caso (fase) │ 🧠 memória X% ▓▓░ │ ⏰ prazo │ modelo` |
 
@@ -271,9 +271,9 @@ Cada instalação evolui para o advogado que a usa, **sem pedir aprovação** e 
 6. Tudo registrado em `MEMORIA/CHANGELOG.md`.
 
 **Gatilhos da reflexão (hooks).**
-- `Stop` (`gatilho-handoff.js`): além do handoff de 75%, bloqueia **uma vez** com "🧠 REFLEXÃO AUTOMÁTICA" quando há ≥ `limites.reflexaoACada` (30) usos de ferramenta desde a última, ou uma peça escrita e ≥ 8 usos. Roda antes a parte determinística (`memoria.reflexao`) e manda o Claude seguir a skill `reflexao`. Respeita `stop_hook_active` e não repete até novos N usos.
+- `Stop` (`gatilho-handoff.js`): além do handoff aos 450 mil tokens, bloqueia **uma vez** com "🧠 REFLEXÃO AUTOMÁTICA" quando há ≥ `limites.reflexaoACada` (30) usos de ferramenta desde a última, ou uma peça escrita e ≥ 8 usos. Roda antes a parte determinística (`memoria.reflexao`) e manda o Claude seguir a skill `reflexao`. Respeita `stop_hook_active` e não repete até novos N usos.
 - `SessionEnd` (`memoria.js reflexao --automatica --fim`, timeout 30 s; a documentação dá orçamento de 1,5 s, elevado até 60 s pelo `timeout`): faz a parte determinística e, se houve trabalho, grava `reflexaoPendente`. O `SessionStart` seguinte injeta "🧠 REFLEXÃO PENDENTE" com os passos; `memoria.js reflexao` (manual) limpa a pendência.
-- Handoff (75% ou `/handoff`): inclui a skill `reflexao`.
+- Handoff (450 mil tokens ou `/handoff`): inclui a skill `reflexao`.
 
 **Guardas.** `guarda-escrita` nega CPF/CNPJ/nº CNJ formatados em `CLAUDE.md`, skills, `*/memory/*`, `ESCRITORIO/MEMORIA/**` e `ESTILO/perfil-de-escrita.md`; `memoria.js preferir` recusa qualquer padrão de `acharSigilo` (inclui e-mail e telefone); a faxina pega o que escapar. Os gatilhos são todos *fail-open*: um erro de memória nunca trava o trabalho.
 

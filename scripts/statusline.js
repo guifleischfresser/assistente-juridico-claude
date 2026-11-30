@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const c = require('./lib/comum');
-const { gravarContexto } = require('./lib/contexto');
+const { gravarContexto, tokensDaStatusline } = require('./lib/contexto');
 const pz = require('./lib/prazos');
 
 c.lerEntrada().then((e) => {
@@ -13,7 +13,9 @@ c.lerEntrada().then((e) => {
     const cfg = c.config();
     const cw = e.context_window || {};
     const pct = cw.used_percentage == null ? null : Math.round(cw.used_percentage);
-    if (pct != null) gravarContexto(e.session_id, pct, cw.context_window_size);
+    const tok = tokensDaStatusline(cw);
+    if (pct != null || tok != null) gravarContexto(e.session_id, pct, cw.context_window_size, tok);
+    const lim = cfg.limiteContextoTokens;
     const cor = (n, s) => '\x1b[' + n + 'm' + s + '\x1b[0m';
     const partes = [];
     partes.push('⚖️ ' + (cfg.nomeCurto || 'Escritório'));
@@ -29,11 +31,12 @@ c.lerEntrada().then((e) => {
       partes.push('📁 ' + (rel[1] ? rel[1].replace(/^\d{4}[-_]/, '').replace(/[-_]+/g, ' ') + ' (' + rel[0] + ')' : rel[0]));
     } else if (c.dentroDe(dir, cfg.escritorio)) partes.push('📁 ESCRITÓRIO');
 
-    if (pct != null) {
-      const cheio = Math.min(10, Math.round(pct / 10));
+    if (tok != null) {
+      // barra = quanto do limite do handoff (450 mil tokens por padrao) ja foi usado; o % da janela e so informativo
+      const cheio = Math.min(10, Math.round((tok / lim) * 10));
       const barra = '▓'.repeat(cheio) + '░'.repeat(10 - cheio);
-      const n = pct >= cfg.limiteContexto ? 31 : pct >= cfg.limiteContexto - 15 ? 33 : 32;
-      partes.push(cor(n, '🧠 memória ' + pct + '% ' + barra + (pct >= cfg.limiteContexto ? ' → hora do handoff' : '')));
+      const n = tok >= lim ? 31 : tok >= lim * 0.8 ? 33 : 32;
+      partes.push(cor(n, '🧠 memória ' + Math.round(tok / 1000) + ' mil de ' + Math.round(lim / 1000) + ' mil' + (pct != null ? ' (' + pct + '%)' : '') + ' ' + barra + (tok >= lim ? ' → hora do handoff' : '')));
     }
 
     // v0.7: vencimento com o calendario forense do caso (tribunal/comarca) e a prorrogacao do art. 224 par. 1o.

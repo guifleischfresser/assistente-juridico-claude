@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1 — 2026-11-30
+
+- **Trava de sigilo não pede mais licença para as ferramentas do próprio app Claude (`mcp__ccd_*`)**, como atualizar a lista de tarefas ou o plano. Antes, a palavra `update` no nome fazia aparecer a pergunta à toa. A correção está na fonte (`scripts/guarda-sigilo.js`) e sobrevive às atualizações. A recusa para artefato privado continua valendo também para essas ferramentas, e MCP de fora (Gmail, Drive…) com send/write/update/delete continua pedindo licença.
+- **Handoff, `/clear` e compactação automática só por volta de 450 mil tokens usados.** Antes o mod supunha uma janela de 200 mil e disparava aos 75%, cedo demais. Agora há um ponto de corte único em tokens absolutos: `LIMITE_TOKENS_CONTEXTO = 450000` (`scripts/lib/comum.js`), ajustável por `limiteContextoTokens` no `config.json`.
+  - A statusline grava os tokens usados (de `context_window.current_usage`, ou `used_percentage × context_window_size`) e mostra "memória 160 mil de 450 mil (80%)". O fallback pelo transcript soma `input_tokens + cache_read + cache_creation` e não divide mais por 200 mil.
+  - O handoff automático dispara em ≥ 450 mil tokens e só se repete após mais 50 mil tokens. O aviso prévio vem a 400 mil.
+  - O instalador grava `env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = "450000"` no `settings.json`, para o Claude Code compactar no mesmo ponto. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` não é usada porque só antecipa a compactação. O merge preserva as outras chaves de `env`. Se você já tiver um valor próprio dessa variável, ele é mantido. O mod só grava quando não há valor, quando o valor foi gravado pelo próprio mod (nenhuma versão anterior gravava) ou com `--forcar`. A desinstalação remove o valor só se ainda for o do mod.
+  - Instalações existentes: o antigo `limiteContexto` (%) deixa de ser critério, mesmo se tiver sido personalizado. Para outro corte, altere `limiteContextoTokens`.
+- **Modo automático sempre ligado.** O instalador/atualizador passa a (re)ligar o modo automático de permissões (`permissions.defaultMode: "auto"`) em toda instalação e atualização, não só na primeira. O resto das configurações do usuário é preservado, as travas de sigilo continuam ativas e nada usa bypass.
+
 ## Unreleased
 
 - A correspondência de anonimização agora usa um cofre AES-256-GCM por caso, com chave na configuração local do Claude. `anonimizar.js migrar` preserva IDs, variantes e metadados antes de remover a tabela em claro.

@@ -117,6 +117,9 @@ c.rodarHook('guarda-sigilo', (ent) => {
     return perguntar(nome === 'WebFetch' ? 'vou abrir o site ' + (dom || '(endereço)') + '. Só o endereço vai pra internet; nada dos seus arquivos.' : 'vou pesquisar na internet: "' + String(inp.query || '').slice(0, 120) + '".');
   }
 
+  // Ferramentas internas do proprio app Claude (lista de tarefas, plano...): nao saem do computador.
+  // A guarda de artefato privado (privado() => deny), no inicio, continua valendo para elas.
+  if (/^mcp__ccd_/.test(nome)) return {};
   if (/^mcp__/.test(nome) && /(send|post|upload|create|write|share|publish|email|message|draft|update|delete)/i.test(nome)) {
     return perguntar('isso usa um serviço de fora (' + nome.replace(/^mcp__/, '').split('__')[0] + ') que pode mandar ou mudar coisas fora do computador.');
   }

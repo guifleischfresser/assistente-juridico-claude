@@ -111,8 +111,18 @@ function mesclarSettings(esc, forcar, modoPlugin) {
   for (const [m, v] of Object.entries(modelo.modelSettings)) if (!novo.modelSettings[m] || novo.modelSettings[m].effortLevel == null) novo.modelSettings[m] = Object.assign({}, novo.modelSettings[m] || {}, v);
   const ehNosso = (sl) => sl && /advogado[\\/]scripts[\\/]statusline/.test(sl.command || '');
   if (!novo.statusLine || ehNosso(novo.statusLine) || forcar) novo.statusLine = modelo.statusLine;
+  // v0.8.1: autocompact do Claude Code no mesmo corte do handoff (CLAUDE_CODE_AUTO_COMPACT_WINDOW, em tokens).
+  // A override de porcentagem so antecipa o compact; nao e usada. Valor customizado do usuario nao e
+  // atropelado: grava se nao houver valor, se for o que o proprio mod gravou antes, ou com --forcar.
+  const janela = String(c.LIMITE_TOKENS_CONTEXTO);
+  novo.env = Object.assign({}, atual.env || {});
+  const jAtual = novo.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
+  let autoCompactDoMod = null;
+  if (jAtual == null || jAtual === '' || jAtual === cfgA.autoCompactDefinidoPeloMod || forcar) { novo.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = janela; autoCompactDoMod = janela; }
   novo.permissions = Object.assign({}, novo.permissions || {});
-  if (aplicar) novo.permissions.defaultMode = modelo.permissions.defaultMode;
+  // v0.8.1: modo automatico ("auto") e o padrao SEMPRE — (re)ligado em toda instalacao E atualizacao,
+  // mesmo que o usuario ou o Claude Code tenha trocado. Nunca bypass/dontAsk; as travas de sigilo seguem ativas.
+  novo.permissions.defaultMode = modelo.permissions.defaultMode;
   modelo.permissions.allow = (modelo.permissions.allow || []).concat(regrasScripts());
   for (const k of ['allow', 'ask', 'deny', 'additionalDirectories']) {
     // remove regras amplas antigas (v0.1/v0.2: "node *advogado/scripts/*") antes de mesclar
@@ -124,7 +134,7 @@ function mesclarSettings(esc, forcar, modoPlugin) {
   // modo plugin: os hooks vem do hooks/hooks.json do plugin; repeti-los aqui faria cada guarda rodar 2x
   if (!modoPlugin) for (const [ev, grupos] of Object.entries(modelo.hooks)) novo.hooks[ev] = (novo.hooks[ev] || []).concat(grupos);
   if (!Object.keys(novo.hooks).length) delete novo.hooks;
-  return { arq, novo, retencaoNossa, nodeCmd, anteriores, aplicado: aplicar };
+  return { arq, novo, retencaoNossa, nodeCmd, anteriores, aplicado: aplicar, autoCompactDoMod };
 }
 /** Regras de permissao ESTREITAS: so os scripts do proprio assistente, pelo caminho exato
  *  (sem curinga no nome do arquivo => nao cobre ../ nem outros .js). Valem no modo manual;
@@ -213,7 +223,7 @@ function instalar() {
     if (st.retencaoNossa) console.log('   Histórico de conversas: guardado por ' + RETENCAO_DIAS + ' dias (cleanupPeriodDays), por sigilo. Seu valor anterior seria mantido se existisse.');
     if (st.aplicado) console.log('   Piloto automático: modo auto (permissões revisadas por um classificador), modelo Opus 5.5 com esforço médio e memória automática ligados. Seus valores anteriores foram guardados.');
     if (st.nodeCmd !== 'node') console.log('   Node fora do PATH desta sessão: os hooks usarão o caminho completo ' + st.nodeCmd);
-    c.gravarJSON(c.P.config, Object.assign({}, cfgAnt, { configAnterior: st.anteriores, pilotoAutomaticoAplicado: cfgAnt.pilotoAutomaticoAplicado || st.aplicado, retencaoDefinidaPeloMod: cfgAnt.retencaoDefinidaPeloMod || st.retencaoNossa, escritorio: esc, nome, versao: c.VERSAO, instaladoEm: cfgAnt.instaladoEm || new Date().toISOString(), atualizadoEm: new Date().toISOString(), onboardingConcluido: !!cfgAnt.onboardingConcluido, limiteContexto: cfgAnt.limiteContexto || 75, modoPlugin: MODO_PLUGIN, raizPlugin: MODO_PLUGIN ? barra(RAIZ) : null }));
+    c.gravarJSON(c.P.config, Object.assign({}, cfgAnt, { configAnterior: st.anteriores, pilotoAutomaticoAplicado: cfgAnt.pilotoAutomaticoAplicado || st.aplicado, retencaoDefinidaPeloMod: cfgAnt.retencaoDefinidaPeloMod || st.retencaoNossa, escritorio: esc, nome, versao: c.VERSAO, instaladoEm: cfgAnt.instaladoEm || new Date().toISOString(), atualizadoEm: new Date().toISOString(), onboardingConcluido: !!cfgAnt.onboardingConcluido, limiteContextoTokens: cfgAnt.limiteContextoTokens || c.LIMITE_TOKENS_CONTEXTO, autoCompactDefinidoPeloMod: st.autoCompactDoMod,modoPlugin: MODO_PLUGIN, raizPlugin: MODO_PLUGIN ? barra(RAIZ) : null }));
     // §21 integridade do nucleo: manifesto a partir da FONTE desta instalacao (pacote/plugin), nunca do que ja estava instalado
     try { const ig = require('./lib/integridade'); ig.gravarManifesto(ig.gerarManifesto(RAIZ, { origem: process.env.ADVOGADO_ORIGEM_INTEGRIDADE || (MODO_PLUGIN ? 'plugin' : 'instalacao'), modoPlugin: MODO_PLUGIN })); } catch (e) { c.log('erros', 'integridade: ' + e.message); }
     try { require('./agentes').gerar({ escritorio: esc, silencioso: true }); } catch (e) { c.log('erros', 'AGENTS.md: ' + e.message); }
@@ -238,6 +248,7 @@ function desinstalar() {
     if (s.outputStyle === 'Advogado') delete s.outputStyle;
     const cfgD = c.lerJSON(c.P.config, {}) || {};
     if (cfgD.retencaoDefinidaPeloMod && s.cleanupPeriodDays === RETENCAO_DIAS) delete s.cleanupPeriodDays;
+    if (s.env && cfgD.autoCompactDefinidoPeloMod && s.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW === cfgD.autoCompactDefinidoPeloMod) { delete s.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW; if (!Object.keys(s.env).length) delete s.env; }
     const ant = cfgD.configAnterior || {};
     const restaurar = (obj, k, v) => { if (v === null || v === undefined) delete obj[k]; else obj[k] = v; };
     if ('model' in ant && s.model === 'claude-opus-5-5') restaurar(s, 'model', ant.model);

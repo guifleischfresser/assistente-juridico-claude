@@ -1,27 +1,30 @@
 #!/usr/bin/env node
 'use strict';
-// Hook Stop: regra dos 75%. Quando o contexto passa do limite, impede o Claude de parar e o
-// re-instrui com "⚠️ HANDOFF AUTOMATICO" para salvar o estado (caso + espelho em HANDOFFS/).
-// Dispara de novo apenas se o uso subir mais 10 pontos. Respeita stop_hook_active (sem laco).
+// Hook Stop: handoff por tokens (v0.8.1). Quando a memoria da conversa chega ao limite em tokens usados
+// (config limiteContextoTokens, padrao 450 mil), impede o Claude de parar e o re-instrui com
+// "⚠️ HANDOFF AUTOMATICO" para salvar o estado (caso + espelho em HANDOFFS/) e sugerir /clear.
+// Dispara de novo apenas se o uso subir mais PASSO_TOKENS (50 mil). Respeita stop_hook_active (sem laco).
 // v0.3: tambem dispara a "🧠 REFLEXÃO AUTOMÁTICA" (memoria + skills) depois de N usos de ferramenta
 // ou de uma peca escrita, no maximo uma vez a cada N usos.
 const c = require('./lib/comum');
-const { usoContexto } = require('./lib/contexto');
+const { usoContexto, PASSO_TOKENS } = require('./lib/contexto');
+const mil = (n) => Math.round(n / 1000);
 
 c.rodarHook('gatilho-handoff', (ent) => {
   if (ent.stop_hook_active) return {};
   const cfg = c.config();
-  const { pct } = usoContexto(ent);
-  if (pct == null || pct < cfg.limiteContexto) return reflexao(ent, cfg);
+  const { tokens } = usoContexto(ent);
+  const lim = cfg.limiteContextoTokens;
+  if (tokens == null || tokens < lim) return reflexao(ent, cfg);
   const s = c.lerSessao(ent.session_id);
-  if (s.ultimoHandoffPct && pct < s.ultimoHandoffPct + 10) return reflexao(ent, cfg);
+  if (s.ultimoHandoffTokens && tokens < s.ultimoHandoffTokens + PASSO_TOKENS) return reflexao(ent, cfg);
   marcarReflexao(s);
-  s.ultimoHandoffPct = pct; s.handoffs = (s.handoffs || []).concat([{ ts: Date.now(), pct }]);
+  s.ultimoHandoffTokens = tokens; s.handoffs = (s.handoffs || []).concat([{ ts: Date.now(), tokens }]);
   c.gravarSessao(ent.session_id, s);
-  c.log('handoff', 'disparado em ' + pct + '% sessao ' + ent.session_id);
+  c.log('handoff', 'disparado em ' + tokens + ' tokens sessao ' + ent.session_id);
   return {
     decision: 'block',
-    reason: '⚠️ HANDOFF AUTOMÁTICO — o contexto desta conversa está em ' + pct + '% (limite ' + cfg.limiteContexto + '%). ' +
+    reason: '⚠️ HANDOFF AUTOMÁTICO — a memória desta conversa já usa ' + mil(tokens) + ' mil tokens (limite ' + mil(lim) + ' mil). ' +
       'Antes de encerrar a resposta, aplique a skill handoff: (1) escreva/atualize o HANDOFF.md na pasta do caso em andamento ' +
       '(ou no ESCRITORIO, se não houver caso) e a cópia-espelho em HANDOFFS/AAAA-MM-DD_HHMM_assunto.md; ' +
       '(2) atualize PRAZOS.md se surgiu prazo novo; (3) aplique também a skill reflexao (memória e skills, sem pedir aprovação); ' +

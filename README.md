@@ -174,7 +174,7 @@ E no cálculo: *"Prazo de 15 dias úteis no TJPR, comarca de Curitiba: vence 12/
 ### A barra de status (embaixo da tela)
 `⚖️ Dra. Ana │ 📁 Silva x Banco (contestação) │ 🧠 memória 42% ▓▓▓▓░░░░ │ ⏰ prazo em 2 dias úteis (12/11): contestação`
 
-- **🧠 memória:** quanto da "memória de curto prazo" da conversa já foi usado. Em **75%**, o assistente salva um resumo (⚠️ HANDOFF AUTOMÁTICO) para você continuar numa conversa nova sem perder nada.
+- **🧠 memória:** quanto da "memória de curto prazo" da conversa já foi usado. Perto de **450 mil tokens** (o mesmo ponto em que o Claude compactaria a conversa), o assistente salva um resumo (⚠️ HANDOFF AUTOMÁTICO) para você continuar numa conversa nova sem perder nada.
 - **⏰ prazo:** o próximo prazo da sua lista `PRAZOS.md`, com a data já prorrogada se cair em feriado ou suspensão do foro do caso.
 
 ---
@@ -283,7 +283,7 @@ Em boa parte, sim: peça `/anonimizar` no caso. Ele cria cópias dos documentos 
 **Como registro que o cliente autorizou o uso de IA?**
 Diga, por exemplo, "registra que o cliente do caso Silva autorizou o uso de IA, por escrito; o termo assinado está em documentos". O assistente pergunta só o que faltar (por exemplo, se o cliente exigiu anonimização) e anota na pasta do caso. Se ainda não tem o termo, peça `/consentimento modelo`. Se o cliente mudar de ideia, `/consentimento revogar`: a partir daí, ao abrir o caso, o assistente avisa que a autorização foi revogada e sugere a anonimização. Os avisos nunca travam o trabalho: quem decide é você.
 
-**A memória chegou a 75%. E agora?**
+**A memória chegou a 450 mil tokens. E agora?**
 O assistente salva um resumo sozinho. Feche e abra uma conversa nova (ou digite `/clear`). Ele continua de onde parou.
 
 **Funciona sem internet?**

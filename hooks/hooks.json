@@ -1,5 +1,5 @@
 {
-  "description": "Advogado Claude Mod: sigilo, versões, citações, handoff 75% e tarefas repetidas",
+  "description": "Advogado Claude Mod: sigilo, versões, citações, handoff aos 450 mil tokens e tarefas repetidas",
   "hooks": {
     "SessionStart": [
       {
