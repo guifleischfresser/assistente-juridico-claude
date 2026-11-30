@@ -6,7 +6,8 @@
 // outro caso, procedencia das auto-*, erros ja corrigidos (nivel aviso) e validacao do mapa de teses.
 const path = require('path');
 const c = require('./lib/comum');
-const { usoContexto } = require('./lib/contexto');
+const { usoContexto, AVISO_ANTES } = require('./lib/contexto');
+const mil = (n) => Math.round(n / 1000);
 
 
 c.rodarHook('pos-ferramenta', (ent) => {
@@ -135,14 +136,15 @@ c.rodarHook('pos-ferramenta', (ent) => {
     } catch (e) { /* ignora */ }
   }
 
-  // Monitor de contexto: aviso unico entre 65% e o limite
+  // Monitor de contexto: aviso unico ao se aproximar do limite em tokens (50 mil antes)
   const cfg = c.config();
-  const { pct } = usoContexto(ent);
-  if (pct != null && pct >= cfg.limiteContexto - 10 && pct < cfg.limiteContexto) {
+  const { tokens } = usoContexto(ent);
+  const lim = cfg.limiteContextoTokens;
+  if (tokens != null && tokens >= lim - AVISO_ANTES && tokens < lim) {
     const s = c.lerSessao(ent.session_id);
     if (!s.avisoContexto) {
       s.avisoContexto = true; c.gravarSessao(ent.session_id, s);
-      avisos.push('Uso de contexto em ' + pct + '%. Ao chegar a ' + cfg.limiteContexto + '% será necessário um handoff; convém concluir a etapa atual e manter o DOSSIE.md do caso atualizado.');
+      avisos.push('Memória da conversa em ' + mil(tokens) + ' mil tokens, chegando ao limite de ' + mil(lim) + ' mil. Ao chegar lá será necessário um handoff; convém concluir a etapa atual e manter o DOSSIE.md do caso atualizado.');
     }
   }
 

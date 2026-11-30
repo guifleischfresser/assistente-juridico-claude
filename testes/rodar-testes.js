@@ -53,12 +53,21 @@ t('pasta "Em análise" criada com acento', fs.existsSync(path.join(ESC, 'CASOS',
 t('ESTRUTURA.md e PRAZOS.md no escritório', fs.existsSync(path.join(ESC, 'ESTRUTURA.md')) && fs.existsSync(path.join(ESC, 'PRAZOS.md')));
 const md = fs.readFileSync(path.join(CL, 'CLAUDE.md'), 'utf8');
 t('CLAUDE.md global com bloco do mod e < 60 linhas', md.includes('advogado-claude-mod:inicio') && md.split('\n').length < 60);
-fs.writeFileSync(path.join(CL, 'settings.json'), JSON.stringify(Object.assign(st, { cleanupPeriodDays: 7, model: 'opus', hooks: Object.assign(st.hooks, { Notification: [{ hooks: [{ type: 'command', command: 'echo meu-hook' }] }] }) }), null, 2));
+fs.writeFileSync(path.join(CL, 'settings.json'), JSON.stringify(Object.assign(st, { cleanupPeriodDays: 7, model: 'opus', env: Object.assign({}, st.env, { MEU_ENV: 'sim' }), hooks: Object.assign(st.hooks, { Notification: [{ hooks: [{ type: 'command', command: 'echo meu-hook' }] }] }) }), null, 2));
 r = node(path.join(RAIZ, 'scripts', 'instalar.js'), ['--escritorio', ESC]);
 const st2 = JSON.parse(fs.readFileSync(path.join(CL, 'settings.json'), 'utf8'));
-t('reinstalar não duplica hooks', st2.hooks.PreToolUse.length === 2 && st2.hooks.Stop.length === 1);
+t('autocompact: env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = constante do handoff (sem override de %)', st.env && st.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW === String(require(path.join(RAIZ, 'scripts', 'lib', 'comum')).LIMITE_TOKENS_CONTEXTO) && st.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW === '450000' && !('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE' in st.env), JSON.stringify(st.env));
+t('reinstalar preserva outro env do usuário e mantém o autocompact', st2.env && st2.env.MEU_ENV === 'sim' && st2.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW === '450000', JSON.stringify(st2.env));
+t('reinstalar não duplica hooks',st2.hooks.PreToolUse.length === 2 && st2.hooks.Stop.length === 1);
 t('reinstalar preserva configurações do usuário (inclusive retenção própria)', st2.model === 'opus' && st2.hooks.Notification && st2.cleanupPeriodDays === 7);
-t('backup da instalação existe', fs.readdirSync(path.join(BASE, 'backup-instalacao')).length >= 1);
+fs.writeFileSync(path.join(CL, 'settings.json'), JSON.stringify(Object.assign(st2, { env: Object.assign({}, st2.env, { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '300000' }) }), null, 2));
+node(path.join(RAIZ, 'scripts', 'instalar.js'), ['--escritorio', ESC]);
+const stEnv = JSON.parse(fs.readFileSync(path.join(CL, 'settings.json'), 'utf8')).env;
+t('autocompact customizado pelo usuário (300000) não é atropelado; outro env preservado', stEnv.CLAUDE_CODE_AUTO_COMPACT_WINDOW === '300000' && stEnv.MEU_ENV === 'sim', JSON.stringify(stEnv));
+fs.writeFileSync(path.join(CL, 'settings.json'), JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(path.join(CL, 'settings.json'), 'utf8')), { env: { MEU_ENV: 'sim' } }), null, 2));
+node(path.join(RAIZ, 'scripts', 'instalar.js'), ['--escritorio', ESC]);
+t('sem valor de autocompact => volta a gravar 450000', JSON.parse(fs.readFileSync(path.join(CL, 'settings.json'), 'utf8')).env.CLAUDE_CODE_AUTO_COMPACT_WINDOW === '450000');
+t('backup da instalação existe',fs.readdirSync(path.join(BASE, 'backup-instalacao')).length >= 1);
 
 console.log('\n2. SessionStart');
 const pzLib = require(path.join(RAIZ, 'scripts', 'lib', 'prazos'));
@@ -78,6 +87,9 @@ t('WebSearch genérico => pergunta antes (v0.5: nada sai sem pedido)', decisao(h
 t('rm -rf no ESCRITORIO => deny', decisao(hook('guarda-sigilo.js', { tool_name: 'Bash', cwd: ESC, tool_input: { command: 'rm -rf CASOS' } })) === 'deny');
 t('comando comum => sem bloqueio', !decisao(hook('guarda-sigilo.js', { tool_name: 'Bash', tool_input: { command: 'ls -la' } })));
 t('MCP de envio => ask', decisao(hook('guarda-sigilo.js', { tool_name: 'mcp__gmail__send_message', tool_input: {} })) === 'ask');
+t('MCP externo de alteração (drive update) => ask', decisao(hook('guarda-sigilo.js', { tool_name: 'mcp__drive__update', tool_input: { id: 'x' } })) === 'ask');
+t('ferramenta interna do app (mcp__ccd_*, com "update" no nome) => sem pedir licença', !decisao(hook('guarda-sigilo.js', { tool_name: 'mcp__ccd_session__update_plan', tool_input: { plan: [{ step: 'Revisar petição', status: 'in_progress' }] } })) && !decisao(hook('guarda-sigilo.js', { tool_name: 'mcp__ccd_tasks__write_todos', tool_input: { todos: [] } })));
+t('mcp__ccd_* apontando para artefato privado => deny (guarda de sigilo continua)', decisao(hook('guarda-sigilo.js', { tool_name: 'mcp__ccd_session__update_plan', tool_input: { path: '/home/x/.claude/advogado-cofre-chaves/caso.key' } })) === 'deny');
 
 console.log('\n4. Guarda de escrita');
 const amostra = path.join(ESC, 'ESTILO', 'amostras', 'peca1.txt');
@@ -174,22 +186,38 @@ t('não substitui skill do núcleo', r.code === 2, r.out);
 r = node(H, ['listar']);
 t('listar mostra núcleo e automática', /📦 \/nova-peca/.test(r.out) && /auto-procuracao-ad-judicia/.test(r.out), r.out);
 
-console.log('\n9. Statusline + handoff automático aos 75%');
+console.log('\n9. Statusline + handoff automático aos 450 mil tokens');
+const comumL = require(path.join(RAIZ, 'scripts', 'lib', 'comum'));
+t('constante única do corte = 450000 tokens (e é o default de limiteContextoTokens)', comumL.LIMITE_TOKENS_CONTEXTO === 450000 && JSON.parse(fs.readFileSync(path.join(BASE, 'config.json'), 'utf8')).limiteContextoTokens === 450000);
 r = node(path.join(BASE, 'scripts', 'statusline.js'), [], { session_id: S, model: { display_name: 'Opus' }, workspace: { current_dir: path.dirname(dossie) }, context_window: { used_percentage: 80, context_window_size: 200000 } });
-t('statusline em português com caso, memória e prazo', /memória 80%/.test(r.out) && /teste \(Ativos\)/.test(r.out) && /prazo em 2 dias úteis/.test(r.out), r.out);
+t('statusline em português com caso, memória (tokens) e prazo', /memória 160 mil de 450 mil \(80%\)/.test(r.out) && !/hora do handoff/.test(r.out) && /teste \(Ativos\)/.test(r.out) && /prazo em 2 dias úteis/.test(r.out), r.out);
 j = hook('gatilho-handoff.js', { session_id: S, hook_event_name: 'Stop', stop_hook_active: false });
-t('Stop aos 80% bloqueia com HANDOFF AUTOMÁTICO', j.decision === 'block' && /HANDOFF AUTOMÁTICO/.test(j.reason), JSON.stringify(j));
+t('80% de 200 mil (160 mil tokens) => NÃO dispara handoff', !j.decision || !/HANDOFF/.test(j.reason || ''), JSON.stringify(j));
+node(path.join(BASE, 'scripts', 'statusline.js'), [], { session_id: S, context_window: { used_percentage: 45, context_window_size: 1000000, current_usage: { input_tokens: 1000, cache_read_input_tokens: 448999, cache_creation_input_tokens: 0 } } });
+j = hook('gatilho-handoff.js', { session_id: S, hook_event_name: 'Stop', stop_hook_active: false });
+t('449.999 tokens => não dispara', !j.decision || !/HANDOFF/.test(j.reason || ''), JSON.stringify(j));
+r = node(path.join(BASE, 'scripts', 'statusline.js'), [], { session_id: S, context_window: { used_percentage: 45, context_window_size: 1000000, current_usage: { input_tokens: 2000, cache_read_input_tokens: 440000, cache_creation_input_tokens: 8000 } } });
+t('statusline grava tokens e mostra "hora do handoff" em 450 mil', /450 mil de 450 mil/.test(r.out) && /hora do handoff/.test(r.out) && JSON.parse(fs.readFileSync(path.join(BASE, 'estado', 'contexto-' + S + '.json'), 'utf8')).tokens === 450000, r.out);
+j = hook('gatilho-handoff.js', { session_id: S, hook_event_name: 'Stop', stop_hook_active: false });
+t('Stop em 450.000 tokens (statusline) bloqueia com HANDOFF AUTOMÁTICO e /clear', j.decision === 'block' && /HANDOFF AUTOMÁTICO/.test(j.reason) && /450 mil tokens/.test(j.reason) && /\/clear/.test(j.reason) && !/75%/.test(j.reason), JSON.stringify(j));
 j = hook('gatilho-handoff.js', { session_id: S, hook_event_name: 'Stop', stop_hook_active: true });
 t('stop_hook_active => não bloqueia de novo (sem laço)', !j.decision);
+node(path.join(BASE, 'scripts', 'statusline.js'), [], { session_id: S, context_window: { used_percentage: 49, context_window_size: 1000000 } });
 j = hook('gatilho-handoff.js', { session_id: S, hook_event_name: 'Stop', stop_hook_active: false });
-t('mesmo patamar => não repete', !j.decision);
-node(path.join(BASE, 'scripts', 'statusline.js'), [], { session_id: S, context_window: { used_percentage: 91 } });
+t('mesmo patamar (490 mil, < +50 mil) => não repete', !j.decision || !/HANDOFF/.test(j.reason || ''), JSON.stringify(j));
+node(path.join(BASE, 'scripts', 'statusline.js'), [], { session_id: S, context_window: { used_percentage: 51, context_window_size: 1000000 } });
 j = hook('gatilho-handoff.js', { session_id: S, hook_event_name: 'Stop', stop_hook_active: false });
-t('subiu 10+ pontos => dispara de novo', j.decision === 'block');
+t('subiu 50 mil+ tokens (510 mil) => dispara de novo', j.decision === 'block' && /HANDOFF/.test(j.reason), JSON.stringify(j));
 const tr = path.join(TMP, 'transcript.jsonl');
 fs.writeFileSync(tr, JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 1000, cache_read_input_tokens: 150000, cache_creation_input_tokens: 2000 } } }) + '\n');
 j = hook('gatilho-handoff.js', { session_id: 'outra', transcript_path: tr, hook_event_name: 'Stop' });
-t('fallback pelo transcript (76%) também dispara', j.decision === 'block', JSON.stringify(j));
+t('fallback pelo transcript (153 mil tokens, "76%" de 200 mil) NÃO dispara', !j.decision || !/HANDOFF/.test(j.reason || ''), JSON.stringify(j));
+fs.writeFileSync(tr, JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 1000, cache_read_input_tokens: 447000, cache_creation_input_tokens: 2000 } } }) + '\n');
+j = hook('gatilho-handoff.js', { session_id: 'outra2', transcript_path: tr, hook_event_name: 'Stop' });
+t('fallback pelo transcript em 450.000 tokens dispara', j.decision === 'block' && /HANDOFF/.test(j.reason), JSON.stringify(j));
+fs.writeFileSync(tr, JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 1000, cache_read_input_tokens: 418000, cache_creation_input_tokens: 1000 } } }) + '\n');
+j = hook('pos-ferramenta.js', { session_id: 'outra3', transcript_path: tr, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'ls' } });
+t('aviso prévio (420 mil) fala do limite de 450 mil tokens', /chegando ao limite de 450 mil/.test((j.hookSpecificOutput && j.hookSpecificOutput.additionalContext) || ''), JSON.stringify(j));
 
 console.log('\n10. Preparar autos (DOCX com texto oculto, duplicado, PDF)');
 const { criarZip } = require(path.join(RAIZ, 'scripts', 'lib', 'zip'));
@@ -2813,6 +2841,28 @@ t('ESCRITORIO intacto', fs.existsSync(dossie) && fs.existsSync(docx));
 t('bloco do CLAUDE.md removido', !fs.readFileSync(path.join(CL, 'CLAUDE.md'), 'utf8').includes('advogado-claude-mod'));
 t('desinstalar não desfaz a escolha posterior do usuário (modelo) e remove o modo auto do mod', st3.model === 'claude-sonnet-4-6' && !st3.permissions.defaultMode && st3.autoMemoryEnabled === undefined, JSON.stringify({ m: st3.model, p: st3.permissions }));
 t('retenção própria do usuário mantida; pastas externas fora de additionalDirectories', st3.cleanupPeriodDays === 7 && !(st3.permissions.additionalDirectories || []).some((d) => /Petições antigas/.test(d)), JSON.stringify(st3.permissions));
+
+{
+  // v0.8.1: modo automatico (re)ligado em TODA atualizacao, sem --forcar, preservando o resto do usuario
+  const CLa = path.join(TMP, 'v081auto', '.claude'); const HOa = path.join(TMP, 'v081auto', 'home'); const ESa = path.join(TMP, 'v081auto', 'ESC');
+  fs.mkdirSync(CLa, { recursive: true }); fs.mkdirSync(HOa, { recursive: true });
+  const envA = { ...process.env, CLAUDE_CONFIG_DIR: CLa, HOME: HOa, USERPROFILE: HOa };
+  const runA = () => { const x = spawnSync(process.execPath, [path.join(RAIZ, 'scripts', 'instalar.js'), '--escritorio', ESa, '--nome', 'Dr. Auto'], { env: envA, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' }); return { code: x.status, err: x.stderr || '' }; };
+  const arqA = path.join(CLa, 'settings.json'); const lerA = () => JSON.parse(fs.readFileSync(arqA, 'utf8'));
+  let ra = runA();
+  t('v0.8.1 auto: instalação limpa => defaultMode "auto"', ra.code === 0 && lerA().permissions.defaultMode === 'auto', ra.err);
+  for (const [rot, mexe] of [['modo "manual"', (p) => { p.defaultMode = 'manual'; }], ['sem defaultMode', (p) => { delete p.defaultMode; }]]) {
+    const s = lerA(); mexe(s.permissions);
+    s.model = 'claude-sonnet-4-6'; s.cleanupPeriodDays = 9; s.env = Object.assign({}, s.env, { MEU_ENV: 'x' });
+    s.hooks.Notification = [{ hooks: [{ type: 'command', command: 'echo meu-hook' }] }];
+    s.permissions.allow = (s.permissions.allow || []).concat('Bash(ls)');
+    fs.writeFileSync(arqA, JSON.stringify(s, null, 2));
+    ra = runA(); const d = lerA();
+    t('v0.8.1 auto: atualização (sem --forcar) com ' + rot + ' => volta "auto"', ra.code === 0 && d.permissions.defaultMode === 'auto', ra.err + JSON.stringify(d.permissions.defaultMode));
+    t('v0.8.1 auto: atualização com ' + rot + ' preserva modelo, hooks, retenção, env e regras do usuário', d.model === 'claude-sonnet-4-6' && d.cleanupPeriodDays === 9 && d.env.MEU_ENV === 'x' && /meu-hook/.test(JSON.stringify(d.hooks.Notification)) && d.permissions.allow.includes('Bash(ls)') && (d.permissions.deny || []).length > 0, JSON.stringify(d).slice(0, 400));
+    t('v0.8.1 auto: settings sem bypassPermissions/dontAsk após atualização com ' + rot, !/bypassPermissions|dontAsk/.test(JSON.stringify(d)));
+  }
+}
 
 console.log('\nResultado: ' + ok + ' ok, ' + falhas + ' falha(s).');
 if (!process.argv.includes('--manter')) fs.rmSync(TMP, { recursive: true, force: true });

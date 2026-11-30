@@ -253,7 +253,7 @@ function comoUsar(cfg) {
     '- Atalhos: /novo-caso · /casos · /preparar-autos · /nova-peca · /revisar · /advogado-do-diabo · /verificar-citacoes · /formatar-peca · /prazos · /aprender-meu-estilo · /handoff · /consertar · /ajuda',
     '- Seus casos ficam em `' + path.join(cfg.escritorio, 'CASOS') + '`; as pastas originais continuam onde estavam (veja `mapa-de-pastas.md`).',
     '- Toda citação sem fonte aparece como [NÃO VERIFICADO]: confira antes de protocolar.',
-    '- A barra de baixo mostra a memória da conversa e o próximo prazo. Em 75% eu salvo um resumo (handoff) sozinho.',
+    '- A barra de baixo mostra a memória da conversa e o próximo prazo. Perto de 450 mil tokens eu salvo um resumo (handoff) sozinho.',
     '- Algo estranho? Digite /consertar.',
     '- Nada sai do seu computador sem você pedir.',
   ].join('\n');

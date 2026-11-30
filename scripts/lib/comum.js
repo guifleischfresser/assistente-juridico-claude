@@ -8,7 +8,11 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const VERSAO = '0.8.0';
+const VERSAO = '0.8.1';
+// v0.8.1: ponto UNICO de corte da memoria da conversa, em tokens usados. Vale para o handoff (Stop),
+// o aviso previo (PostToolUse), a statusline e o autocompact do Claude Code
+// (CLAUDE_CODE_AUTO_COMPACT_WINDOW, gravado pelo instalador). Outro corte: config limiteContextoTokens.
+const LIMITE_TOKENS_CONTEXTO = 450000;
 
 function dirClaude() {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
@@ -64,7 +68,9 @@ function config() {
   if (process.env.ADVOGADO_ESCRITORIO) c.escritorio = process.env.ADVOGADO_ESCRITORIO;
   if (!c.escritorio) c.escritorio = path.join(os.homedir(), 'ESCRITORIO');
   c.layout = layoutDoEscritorio(c.escritorio, process.env.ADVOGADO_LAYOUT || c.layout);
-  if (!c.limiteContexto) c.limiteContexto = 75;
+  // limiteContexto (%, ate v0.8.0) nao e mais criterio: so limiteContextoTokens.
+  const lt = Number(c.limiteContextoTokens);
+  c.limiteContextoTokens = Number.isFinite(lt) && lt >= 100000 ? Math.round(lt) : LIMITE_TOKENS_CONTEXTO;
   if (!c.limites) c.limites = {};
   c.limites.skillsPorDia = c.limites.skillsPorDia || 3;
   c.limites.skillsAtivas = c.limites.skillsAtivas || 30;
@@ -222,6 +228,6 @@ function acharSigilo(texto) {
 module.exports = {
   normReal,
   problemasYaml,
-  VERSAO, P, garantirDir, lerJSON, gravarJSON, config, layoutDoEscritorio, lerEntrada, responder, log, rodarHook,
+  VERSAO, LIMITE_TOKENS_CONTEXTO, P, garantirDir, lerJSON, gravarJSON, config, layoutDoEscritorio, lerEntrada, responder, log, rodarHook,
   norm, dentroDe, carimbo, hojeISO, lerSessao, gravarSessao, versionar, lerFrontmatter, acharSigilo,
 };
